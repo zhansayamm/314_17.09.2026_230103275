@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""
-task1_mc.py - Task 1: calibration + embarrassingly parallel weak scaling.
-
-Pure standard library. Each worker runs a randomized quasi-Monte Carlo
-(Halton + Cranley-Patterson shift) integration of a 4-D integrand whose exact
-value is 1, so the estimate is easy to sanity check.
-
-Flow
-  1. calibrate N1 so that one worker (p = 1) takes 180-210 s
-  2. run p in {1, 2, 4, 8}, 3 trials each, total samples N(p) = p * N1
-  3. after EVERY run, append one JSON line to logs/task1.jsonl and git-commit it
-
-Usage
-  python3 task1_mc.py                 # full run (about 45-60 min on an M1)
-  python3 task1_mc.py --no-commit --target-lo 1 --target-hi 3   # quick smoke test
-
-If the run gets interrupted, just start it again: it reuses logs/calibration.json
-and skips every (p, trial) that is already in logs/task1.jsonl.
-"""
 
 import argparse
 import concurrent.futures as cf
