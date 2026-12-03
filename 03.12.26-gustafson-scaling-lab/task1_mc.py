@@ -1,4 +1,23 @@
 #!/usr/bin/env python3
+"""
+task1_mc.py - Task 1: calibration + embarrassingly parallel weak scaling.
+
+Pure standard library. Each worker runs a randomized quasi-Monte Carlo
+(Halton + Cranley-Patterson shift) integration of a 4-D integrand whose exact
+value is 1, so the estimate is easy to sanity check.
+
+Flow
+  1. calibrate N1 so that one worker (p = 1) takes 180-210 s
+  2. run p in {1, 2, 4, 8}, 3 trials each, total samples N(p) = p * N1
+  3. after EVERY run, append one JSON line to logs/task1.jsonl and git-commit it
+
+Usage
+  python3 task1_mc.py                 # full run (about 45-60 min on an M1)
+  python3 task1_mc.py --no-commit --target-lo 1 --target-hi 3   # quick smoke test
+
+If the run gets interrupted, just start it again: it reuses logs/calibration.json
+and skips every (p, trial) that is already in logs/task1.jsonl.
+"""
 
 import argparse
 import concurrent.futures as cf
@@ -236,8 +255,18 @@ def ensure_repo():
 def commit(msg, enabled):
     if not enabled:
         return
-    git("add", LOG_FILE, CAL_FILE, os.path.basename(__file__))
-    r = git("commit", "-m", msg)  # real timestamps, no date overrides
+    # absolute paths + only files that exist: a single missing pathspec (e.g. the
+    # calibration file before calibration finished) makes `git add` abort and add
+    # NOTHING, which is what caused "index is empty" earlier. Works from a
+    # subfolder of the repo too, git finds the parent repo by itself.
+    paths = [os.path.abspath(p) for p in (LOG_FILE, CAL_FILE, __file__)
+             if os.path.exists(p)]
+    a = git("add", "--", *paths)
+    if a.returncode != 0:
+        print("  [git] add failed:", (a.stdout + a.stderr).strip())
+        return
+    # commit only our files, so other staged stuff in the repo is not swept in
+    r = git("commit", "-m", msg, "--", *paths)   # real timestamps, nothing overridden
     if r.returncode != 0:
         print("  [git] commit failed:", (r.stdout + r.stderr).strip())
     else:
